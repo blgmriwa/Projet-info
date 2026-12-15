@@ -13,21 +13,23 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+# Render définit automatiquement la variable RENDER : le site en ligne est donc
+# en mode production par défaut, et l'ordinateur local en mode développement.
+EN_LIGNE = "RENDER" in os.environ
+DEBUG = os.environ.get("DEBUG", "False" if EN_LIGNE else "True").lower() == "true"
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "django-insecure-cle-locale-de-developpement"
-)
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
+# La vraie clé secrète est une variable d'environnement, jamais écrite dans le code.
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("La variable d'environnement SECRET_KEY est obligatoire en production.")
+    SECRET_KEY = "django-insecure-cle-locale-de-developpement"
 
 ALLOWED_HOSTS = [
     "localhost",
@@ -103,9 +105,13 @@ if DATABASE_URL:
         "default": dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
+            conn_health_checks=True,
             ssl_require=True,
         )
     }
+elif not DEBUG:
+    # Sans ce contrôle, les données seraient écrites dans un fichier effacé à chaque redémarrage.
+    raise ImproperlyConfigured("La variable d'environnement DATABASE_URL est obligatoire en production.")
 else:
     DATABASES = {
         "default": {
@@ -166,14 +172,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Authentification personnalisée
 AUTH_USER_MODEL = 'planning.User'
 
-# Autoriser le frontend React en développement
-
-# Autoriser le frontend React sur le réseau local
-
-# Autoriser le frontend React
-# Autoriser le frontend React
-# Autoriser le frontend React
-FRONTEND_URL = "http://192.168.56.1:5173"
+# Adresse du frontend : celle de Vercel en ligne (variable FRONTEND_URL), sinon le réseau local
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://192.168.56.1:5173").rstrip("/")
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
@@ -189,13 +189,27 @@ CSRF_TRUSTED_ORIGINS = [
     "http://10.24.20.179:5173",
 ]
 
+if FRONTEND_URL not in CSRF_TRUSTED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
+    CSRF_TRUSTED_ORIGINS.append(FRONTEND_URL)
+
 CORS_ALLOW_CREDENTIALS = True
 
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
+# En ligne, les cookies ne circulent qu'en HTTPS
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+if EN_LIGNE:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Code demandé pour créer un compte (vide en développement : inscription libre)
+INVITATION_CODE = os.environ.get("INVITATION_CODE", "").strip()
+
+# Sans serveur d'e-mail configuré en ligne, les messages sont écrits dans les logs au lieu de planter.
+if not DEBUG and not os.environ.get("EMAIL_HOST"):
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Solveur CI : "thread" en développement, "celery" en production (Celery + Redis, voir planning/tasks.py)
 SOLVEUR_MODE = os.environ.get("SOLVEUR_MODE", "thread")
