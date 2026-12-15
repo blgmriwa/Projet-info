@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+import hashlib
 import os
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
@@ -19,17 +20,22 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Render définit automatiquement la variable RENDER : le site en ligne est donc
-# en mode production par défaut, et l'ordinateur local en mode développement.
-EN_LIGNE = "RENDER" in os.environ
+# Vercel définit automatiquement la variable VERCEL (et Render la variable RENDER) : le site en ligne
+# est donc en mode production par défaut, et l'ordinateur local en mode développement.
+SUR_VERCEL = "VERCEL" in os.environ
+EN_LIGNE = SUR_VERCEL or "RENDER" in os.environ
 DEBUG = os.environ.get("DEBUG", "False" if EN_LIGNE else "True").lower() == "true"
 
-# La vraie clé secrète est une variable d'environnement, jamais écrite dans le code.
+# La vraie clé secrète n'est jamais écrite dans le code : elle vient de la variable SECRET_KEY ou, à défaut,
+# elle est calculée à partir de DATABASE_URL, qui contient déjà le mot de passe aléatoire de la base.
 SECRET_KEY = os.environ.get("SECRET_KEY", "")
 if not SECRET_KEY:
-    if not DEBUG:
-        raise ImproperlyConfigured("La variable d'environnement SECRET_KEY est obligatoire en production.")
-    SECRET_KEY = "django-insecure-cle-locale-de-developpement"
+    if DEBUG:
+        SECRET_KEY = "django-insecure-cle-locale-de-developpement"
+    elif os.environ.get("DATABASE_URL"):
+        SECRET_KEY = hashlib.sha512(b"planificateur-ai:secret-key:" + os.environ["DATABASE_URL"].encode()).hexdigest()
+    else:
+        raise ImproperlyConfigured("La variable d'environnement DATABASE_URL est obligatoire en production.")
 
 ALLOWED_HOSTS = [
     "localhost",
@@ -40,6 +46,9 @@ ALLOWED_HOSTS = [
 RENDER_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
 if RENDER_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_HOSTNAME)
+for variable in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_URL", "VERCEL_BRANCH_URL"):
+    if os.environ.get(variable):
+        ALLOWED_HOSTS.append(os.environ[variable])
 
 
 # Application definition
@@ -211,6 +220,6 @@ INVITATION_CODE = os.environ.get("INVITATION_CODE", "").strip()
 if not DEBUG and not os.environ.get("EMAIL_HOST"):
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-# Solveur CI : "thread" en développement, "celery" en production (Celery + Redis, voir planning/tasks.py)
-SOLVEUR_MODE = os.environ.get("SOLVEUR_MODE", "thread")
+# Solveur CI : "thread" en développement, "direct" sur Vercel, "celery" avec Celery + Redis (voir planning/tasks.py)
+SOLVEUR_MODE = os.environ.get("SOLVEUR_MODE", "direct" if SUR_VERCEL else "thread")
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
