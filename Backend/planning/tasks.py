@@ -1,8 +1,9 @@
 """
 Exécution du solveur en arrière-plan — fichier Backend/planning/tasks.py
 
-Deux modes (settings.SOLVEUR_MODE) :
+Trois modes (settings.SOLVEUR_MODE) :
   "thread" : développement, aucun service à installer (le calcul tourne dans un thread du serveur)
+  "direct" : Vercel, où un thread est interrompu dès que la réponse est envoyée (le calcul se fait dans la requête)
   "celery" : production, nécessite Celery + Redis
 """
 import threading
@@ -23,6 +24,18 @@ except ImportError:  # Celery non installé (mode thread)
         return f
 
 
+# Mode "direct" : la requête passe par le relais /api de Vercel, limité à 120 s. Pire cas : t1 + t1 + t2 = 110 s.
+DUREES_MAX_DIRECT = {"t1": 25, "t2": 60, "t_causes": 5}
+
+
+def _parametres(run):
+    parametres = dict(run.parametres or {})
+    if getattr(settings, "SOLVEUR_MODE", "thread") == "direct":
+        for nom, maximum in DUREES_MAX_DIRECT.items():
+            parametres[nom] = min(float(parametres.get(nom) or maximum), maximum)
+    return parametres or None
+
+
 def executer_run(run_id):
     close_old_connections()
     run = RunSolveur.objects.get(pk=run_id)
@@ -34,7 +47,7 @@ def executer_run(run_id):
         run.semestres = ",".join(sorted(entrees["lib"]))
         run.save(update_fields=["entrees", "semestres"])
 
-        res = resoudre(entrees, run.parametres or None)
+        res = resoudre(entrees, _parametres(run))
 
         with transaction.atomic():
             run.seances.all().delete()
@@ -75,5 +88,7 @@ def lancer(run_id):
     """À appeler APRÈS la validation de la transaction qui a créé le run (voir views_solveur)."""
     if getattr(settings, "SOLVEUR_MODE", "thread") == "celery":
         resoudre_run.delay(run_id)
+    elif getattr(settings, "SOLVEUR_MODE", "thread") == "direct":
+        executer_run(run_id)
     else:
         threading.Thread(target=executer_run, args=(run_id,), daemon=True).start()
