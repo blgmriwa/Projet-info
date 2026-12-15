@@ -1197,13 +1197,15 @@ useEffect(() => {
     firstName: string,
     lastName: string,
     email: string,
-    password: string
+    password: string,
+    invitationCode: string
   ) => {
     const result = await authPost("register", {
       first_name: firstName,
       last_name: lastName,
       email,
       password,
+      invitation_code: invitationCode,
     });
 
     setUser(result.user);
@@ -1482,7 +1484,8 @@ function Login({
     firstName: string,
     lastName: string,
     email: string,
-    password: string
+    password: string,
+    invitationCode: string
   ) => Promise<void>;
   onLogin: () => void;
 }) {
@@ -1491,6 +1494,7 @@ function Login({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [invitationCode, setInvitationCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -1506,7 +1510,7 @@ function Login({
     setLoading(true);
 
     try {
-      await onRegister(firstName, lastName, email, password);
+      await onRegister(firstName, lastName, email, password, invitationCode);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Création du compte impossible.");
     } finally {
@@ -1587,6 +1591,18 @@ function Login({
               required
             />
           </label>
+
+          {import.meta.env.PROD && (
+            <label>
+              Code d'invitation
+              <input
+                value={invitationCode}
+                onChange={(e) => setInvitationCode(e.target.value)}
+                autoComplete="off"
+                required
+              />
+            </label>
+          )}
 
           {error && <p className="auth-error">{error}</p>}
 

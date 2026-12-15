@@ -1,7 +1,9 @@
 
-const SERVER_HOST = window.location.hostname;
-
-export const API_URL = `http://${SERVER_HOST}:8000/api`;
+// En développement (npm run dev) : Django tourne sur le port 8000 de la même machine.
+// En ligne : /api est relayé vers Django par Vercel (voir Frontend/vercel.json).
+export const API_URL = import.meta.env.DEV
+  ? `http://${window.location.hostname}:8000/api`
+  : "/api";
 
 // Initialisation du cookie CSRF
 export async function getCsrfToken(): Promise<string> {
