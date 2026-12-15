@@ -1,8 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "django",
-  "buildCommand": "python manage.py migrate --noinput",
-  "regions": ["fra1"],
+  "buildCommand": "rm -rf db.sqlite3 sauvegardes venv schema_bdd.txt && python manage.py migrate --noinput",
+  "regions": [
+    "fra1"
+  ],
   "functions": {
     "config/wsgi.py": {
       "maxDuration": 300,
