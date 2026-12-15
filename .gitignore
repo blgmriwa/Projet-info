@@ -1,14 +1,5 @@
-
 node_modules/
-Frontend/node_modules/
-Backend/node_modules/
 dist/
-Frontend/dist/
-Backend/dist/
 .venv/
-venv/
 __pycache__/
-*.py[cod]
 .env
-.env.*
-!.env.example
