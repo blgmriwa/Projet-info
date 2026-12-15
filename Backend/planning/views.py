@@ -8,6 +8,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.http import JsonResponse
+from django.utils.crypto import constant_time_compare
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
@@ -92,6 +93,21 @@ def register(request):
 
     if data is None:
         return JsonResponse({"error": "Données invalides."}, status=400)
+
+    # En ligne, il faut un code d'invitation pour créer un compte (variable INVITATION_CODE).
+    # Sans code configuré en production, les inscriptions sont fermées.
+    if settings.INVITATION_CODE or not settings.DEBUG:
+        code = data.get("invitation_code", "")
+
+        if (
+            not settings.INVITATION_CODE
+            or not isinstance(code, str)
+            or not constant_time_compare(code.strip(), settings.INVITATION_CODE)
+        ):
+            return JsonResponse(
+                {"error": "Code d'invitation incorrect."},
+                status=403
+            )
 
     first_name = data.get("first_name", "")
     last_name = data.get("last_name", "")
@@ -469,7 +485,7 @@ class DisponibiliteEnseignantViewSet(AuthenticatedModelViewSet):
 # CATALOGUE DES MATIÈRES
 # ---------------------------------------------------------------------------
 
-class MatiereCatalogueViewSet(viewsets.ModelViewSet):
+class MatiereCatalogueViewSet(AuthenticatedModelViewSet):
     queryset = MatiereCatalogue.objects.all()
     serializer_class = MatiereCatalogueSerializer
 
