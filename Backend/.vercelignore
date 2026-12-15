@@ -1,0 +1,6 @@
+db.sqlite3
+*.sqlite3
+sauvegardes
+venv
+__pycache__
+schema_bdd.txt
