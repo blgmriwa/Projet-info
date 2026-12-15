@@ -1,0 +1,12 @@
+# Backend/planning/urls.py — ajouter l'import et la route (à côté des autres path(...)) :
+from .views_solveur_cpi import SolveurCpiView
+
+urlpatterns += [
+    path("solveur-cpi/generer/", SolveurCpiView.as_view(), name="solveur-cpi-generer"),
+]
+# (si urls.py définit déjà urlpatterns = [...] contenant path("", include(router.urls)),
+#  ajouter simplement la ligne path(...) dans cette liste.)
+
+# Backend/requirements.txt : ajouter (si ce n'est pas déjà fait pour le solveur CI)
+ortools>=9.10
+# pdfplumber n'est utile que pour l'outil de développement solver_cpi/extraction_pdf.py

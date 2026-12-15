@@ -1,0 +1,37 @@
+Intégration du solveur CI dans Frontend/src/App.tsx (le parcours CPI n'est pas modifié)
+
+1) Copier SolveurPanel.tsx dans Frontend/src/ (à côté de App.tsx).
+
+2) En haut de App.tsx, avec les autres imports :
+       import { SolveurPanel, buildSolverSemestre, appliquerSurTrame } from "./SolveurPanel";
+
+3) Dans le rendu principal de App (bloc `{screen === "preview" && ( <PreviewPage ... /> )}`, vers la ligne 1098),
+   ajouter JUSTE AVANT ce bloc :
+
+        {screen === "preview" && planning.cycle === "CI" && (
+          <SolveurPanel
+            apiJson={apiJson}
+            partie={buildSolverSemestre({ planning, subjects: subjectList, professors, holidays: publicHolidays })}
+            onResultat={seances => setTrame((t: any) => (t ? appliquerSurTrame(t, seances) : t))}
+          />
+        )}
+
+   - subjectList  : matières sélectionnées du semestre (la liste déjà passée à ProfessorAvailabilityPage)
+   - professors   : état ProfessorRecord[] de l'écran « Disponibilité des professeurs »
+   - le bouton « Suivant » de l'écran professeurs (handleGenerateTrame) reste inchangé : il crée la trame vide,
+     le panneau la remplit ensuite avec les séances calculées.
+
+4) Afficher les séances dans la trame : dans PreviewPage (vers la ligne 3352), remplacer UNIQUEMENT la
+   dernière branche du ternaire de la ligne de jour
+
+        : [0,1,2,3].map(slot => <i key={slot} />)}
+
+   par
+
+        : [0,1,2,3].map(slot => <i key={slot} title={day.slots?.[slot] || ""}>{day.slots?.[slot] || ""}</i>)}
+
+   (ne pas toucher à la ligne « outside-period » au-dessus).
+
+5) Résolution conjointe S5+S7 / S6+S8 (E03) : l'interface ne saisit qu'un semestre à la fois.
+   Chaque lancement mémorise le semestre (localStorage). Saisir et lancer S6, puis saisir S8 avec les mêmes dates
+   et lancer : la requête contient alors S6 ET S8, résolus ensemble (le panneau l'indique).

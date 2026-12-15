@@ -1,0 +1,43 @@
+Intégration du solveur CPI dans Frontend/src/App.tsx (le parcours CI n'est pas modifié)
+
+1) Copier SolveurCpiPanel.tsx dans Frontend/src/ (à côté de App.tsx).
+
+2) En haut de App.tsx, avec les autres imports :
+       import { SolveurCpiPanel, appliquerGrilleCpi } from "./SolveurCpiPanel";
+
+3) Le bouton actuel de génération CPI (handleGenerateCpiPlanning -> solveCpiPlanning, ligne ~853) reste en
+   place : il construit la trame (jours, vacances, fériés, événements). Il n'exige plus de programmations
+   fixes pour que le solveur fonctionne : on peut retirer le contrôle
+       if (!planning.fixedTeachings.length) { alert(...); return; }
+   (vers la ligne 866) si l'on veut générer sans les saisir — le pattern de référence les remplace.
+
+4) Dans le rendu principal de App, juste avant le bloc `{screen === "preview" && ( <PreviewPage ... /> )}` :
+
+        {screen === "preview" && planning.cycle === "CPI" && (
+          <SolveurCpiPanel
+            apiJson={apiJson}
+            planning={planning}
+            holidays={publicHolidays}
+            onResultat={res => setTrame((t: any) => (t ? appliquerGrilleCpi(t, res) : t))}
+          />
+        )}
+
+5) Afficher les 4 créneaux dans la trame : PreviewPage, lignes ~3348-3352, remplacer
+
+                        {day.label
+                          ? <b className="trame-day-label">{day.label}</b>
+                          : day.cpiSubjects?.length
+                            ? <b className="trame-day-label cpi-subject-label">{day.cpiSubjects.join(" · ")}</b>
+                            : [0,1,2,3].map(slot => <i key={slot} />)}
+   par
+                        {day.label
+                          ? <b className="trame-day-label">{day.label}</b>
+                          : day.slots?.length
+                            ? [0,1,2,3].map(slot => <i key={slot} title={day.slots[slot] || ""}>{day.slots[slot] || ""}</i>)
+                            : day.cpiSubjects?.length
+                              ? <b className="trame-day-label cpi-subject-label">{day.cpiSubjects.join(" · ")}</b>
+                              : [0,1,2,3].map(slot => <i key={slot} />)}
+   (si l'intégration CI a déjà ajouté day.slots, cette version couvre les deux cycles.)
+
+6) Alternance des DS 1A/2A : générer S1 puis S3 (ou S2 puis S4). Le second lancement envoie les deux
+   semestres ensemble ; le panneau l'indique. Un semestre seul est généré sans la règle inter-années.

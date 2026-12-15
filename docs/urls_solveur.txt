@@ -1,0 +1,12 @@
+# Backend/planning/urls.py — avec les autres router.register(...) :
+from . import views_solveur
+router.register("solveur/runs", views_solveur.SolveurRunViewSet, basename="solveur-run")
+
+# Backend/config/settings.py :
+SOLVEUR_MODE = "thread"      # développement. En production : "celery"
+# --- seulement si SOLVEUR_MODE = "celery" ---
+CELERY_BROKER_URL = "redis://localhost:6379/0"
+# + fichier config/celery.py (modèle officiel Celery/Django), puis :  celery -A config worker -l info
+
+# Backend/requirements.txt : ajouter
+ortools>=9.10

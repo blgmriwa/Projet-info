@@ -1,0 +1,11 @@
+asgiref==3.12.1
+Django==5.2.18
+django-cors-headers==4.9.0
+djangorestframework==3.18.3
+sqlparse==0.6.0
+tzdata==2026.5
+dj-database-url>=2.2,<3.0
+psycopg[binary]>=3.2,<4.0
+gunicorn
+whitenoise
+ortools>=9.10
