@@ -216,8 +216,19 @@ if EN_LIGNE:
 # Code demandé pour créer un compte (vide en développement : inscription libre)
 INVITATION_CODE = os.environ.get("INVITATION_CODE", "").strip()
 
-# Sans serveur d'e-mail configuré en ligne, les messages sont écrits dans les logs au lieu de planter.
-if not DEBUG and not os.environ.get("EMAIL_HOST"):
+# E-mails (ex. « mot de passe oublié ») : envoi réel par SMTP si EMAIL_HOST est défini,
+# sinon les messages sont écrits dans la console / les logs, en local comme en ligne.
+# Les identifiants viennent uniquement des variables d'environnement.
+if os.environ.get("EMAIL_HOST"):
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.environ["EMAIL_HOST"]
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+    EMAIL_USE_TLS = True
+    EMAIL_TIMEOUT = 10
+    DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER
+else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Solveur CI : "thread" en développement, "direct" sur Vercel, "celery" avec Celery + Redis (voir planning/tasks.py)
